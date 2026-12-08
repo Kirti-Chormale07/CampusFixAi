@@ -332,3 +332,4 @@ public deployment:
 - Anonymous redaction is best-effort regex, not a legal anonymity guarantee. Production
   deployments should add human review and a formal privacy workflow.
 "# CampusFixAI" 
+"# CampusFixAi" 
