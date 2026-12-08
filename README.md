@@ -310,6 +310,28 @@ dataset integrity.
 
 ## Deployment notes
 
+### Streamlit Community Cloud (included)
+
+The repository deploys to Streamlit Community Cloud as-is. On the platform the app
+reads its settings from `st.secrets`, which `campusfix/config.py` copies into the
+environment, so the same configuration keys work locally and in the cloud.
+
+1. Push the repository to GitHub and sign in at <https://share.streamlit.io> with GitHub.
+2. **Create app** → repository `Kirti-Chormale07/CampusFixAi`, branch `main`,
+   main file path `app.py`.
+3. **Advanced settings** → Python **3.12** or **3.13** → paste the contents of
+   `.streamlit/secrets.toml.example` into **Secrets**, filling in
+   `ADMIN_PASSCODE` and `SAFETY_PASSCODE` (and optionally `GEMINI_API_KEY`).
+4. Deploy. The first boot seeds `data/campusfix.db` with the sample dataset.
+
+Note that the Community Cloud filesystem is ephemeral: reports and resolutions written
+at runtime are lost when the app sleeps, reboots or is redeployed (the sample dataset is
+re-seeded from `AUTO_SEED`). That is fine for a demo. For durable data, point
+`CAMPUSFIX_DB` at Postgres (item 1 below) or run the Docker deployment on a host with a
+persistent volume.
+
+### Hardened production deployment
+
 The application is designed for a single-node deployment with local SQLite. For a shared or
 public deployment:
 

@@ -10,6 +10,30 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
+
+def _bridge_cloud_secrets() -> None:
+    """Expose Streamlit Cloud secrets as environment variables.
+
+    Locally, configuration comes from `.env`. A hosted Streamlit Community
+    Cloud app has no `.env`; its configuration lives in `st.secrets` (pasted
+    into *Advanced settings*). Copying those values into ``os.environ`` keeps
+    one configuration path for both environments. Real environment variables
+    always win, so a local `.env` or a shell export is never overwritten.
+    """
+    try:
+        import streamlit as st
+
+        secrets = dict(st.secrets)
+    except Exception:
+        # No Streamlit runtime, or no secrets file configured: nothing to do.
+        return
+    for key, value in secrets.items():
+        if isinstance(value, (str, int, float, bool)):
+            os.environ.setdefault(key, str(value))
+
+
+_bridge_cloud_secrets()
+
 DATA_DIR = ROOT / "data"
 DB_PATH = Path(os.getenv("CAMPUSFIX_DB", str(DATA_DIR / "campusfix.db")))
 
