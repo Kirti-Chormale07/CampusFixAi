@@ -28,8 +28,13 @@ def _bridge_cloud_secrets() -> None:
         # No Streamlit runtime, or no secrets file configured: nothing to do.
         return
     for key, value in secrets.items():
-        if isinstance(value, (str, int, float, bool)):
-            os.environ.setdefault(key, str(value))
+        if not isinstance(value, (str, int, float, bool)):
+            continue
+        # An empty variable (e.g. `GEMINI_API_KEY=` in a local `.env`) is
+        # treated as unset so a real secret can fill it in.
+        if os.environ.get(key):
+            continue
+        os.environ[key] = str(value)
 
 
 _bridge_cloud_secrets()
@@ -38,7 +43,7 @@ DATA_DIR = ROOT / "data"
 DB_PATH = Path(os.getenv("CAMPUSFIX_DB", str(DATA_DIR / "campusfix.db")))
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash").strip()
 
 # No built-in credentials: both must be supplied through the environment.
 # `scripts/init_env.py` generates strong values during setup.

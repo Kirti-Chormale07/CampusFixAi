@@ -171,7 +171,7 @@ Configuration is read from `.env` at startup. `.env` is ignored by version contr
 | Variable | Default | Purpose |
 |---|---|---|
 | `GEMINI_API_KEY` | empty | Enables Gemini vision, voice and text triage, AI report narratives and free-form chat |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model name |
+| `GEMINI_MODEL` | `gemini-3.5-flash` | Gemini model name |
 | `ADMIN_PASSCODE` | empty | Admin dashboard credential; the dashboard stays locked when empty |
 | `SAFETY_PASSCODE` | empty | Restricted anonymous-safety credential; the queue stays locked when empty |
 | `CAMPUSFIX_DB` | `data/campusfix.db` | SQLite database path |
