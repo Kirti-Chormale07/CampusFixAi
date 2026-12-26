@@ -1,272 +1,260 @@
 # CampusFix AI
 
-**A self-routing operations platform for campuses and facility teams.**
+CampusFix AI is a platform designed to help colleges, campuses and industrial facilities manage maintenance and safety issues.
 
-CampusFix AI takes a report in text, photo or voice (English / हिन्दी / मराठी), triages it,
-links duplicates, explains its priority, routes it to the right department with an SLA,
-predicts repeat failures and closes the loop with the reporter. A single engine serves both
-a campus and an industrial facility through a Campus ⇄ Industry switch.
+Users can report problems through text, photos or voice in English, Hindi and Marathi. The system identifies the issue, checks its priority and sends it to the relevant department. It also checks whether the same problem has already been reported.
 
-The application is built for local installation on Windows, with an optional Gemini API
-integration. Without an API key it runs a deterministic multilingual rule engine, so intake
-and the dashboard remain fully operational offline.
+The platform has two modes, Campus and Industry. It can run locally on Windows with or without a Gemini API key. Without the key, it uses predefined rules to process reports.
 
----
+## Features
 
-## Contents
+- **Issue reporting** – Users can report problems using text, photos or voice.
+- **Automatic categorization** – The system identifies the type of issue, location and severity.
+- **Duplicate detection** – Similar reports are grouped into one incident.
+- **Priority scoring** – Each issue receives a score based on its severity, safety risks, location and time pending.
+- **Department assignment** – Issues are assigned to the appropriate department automatically.
+- **SLA tracking** – Each issue has a deadline for resolution.
+- **Dashboard** – Administrators can view pending issues, building heatmaps, trends and department performance.
+- **Predictive maintenance** – The system identifies recurring problems that may need preventive maintenance.
+- **Anonymous safety reporting** – Sensitive reports are kept in a restricted section.
+- **Weekly reports** – Management can review recurring issues, average resolution times and recommended actions.
+- **Issue confirmation** – Users can confirm whether a problem has been fixed. If they disagree, the ticket is reopened.
+- **AI assistant** – Users can ask questions about current tickets and maintenance data.
 
-- [Capabilities](#capabilities)
-- [How it works](#how-it-works)
-- [Requirements](#requirements)
-- [Installation](#installation)
-- [Configuration](#configuration)
-- [Running the service](#running-the-service)
-- [Operating the platform](#operating-the-platform)
-- [Sample dataset](#sample-dataset)
-- [Project structure](#project-structure)
-- [Tests](#tests)
-- [Security model](#security-model)
-- [Troubleshooting](#troubleshooting)
-- [Deployment notes](#deployment-notes)
-- [Limitations](#limitations)
+## How the system works
 
----
+1. A user submits an issue.
+2. The system checks the report and identifies the category, location and severity.
+3. It checks whether a similar issue was reported within the last 72 hours.
+4. If a matching issue exists, the new report is linked to it.
+5. The system calculates the priority score.
+6. The issue is assigned to the relevant department.
+7. A resolution deadline is set.
+8. The issue appears on the dashboard, unless it is a restricted safety report.
+9. If the deadline is missed, the system escalates the issue.
+10. Once the department fixes the problem, the reporter can confirm the resolution.
+11. If the problem remains, the ticket is reopened.
 
-## Capabilities
+## Priority calculation
 
-| Area | Behaviour |
+The system considers five factors when deciding how urgent an issue is.
+
+| Factor | Maximum weight |
+|---|---:|
+| Severity | 40 |
+| Safety risk | 20 |
+| Number of reports | 15 |
+| Time pending | 15 |
+| Location importance | 10 |
+
+For example, an exposed electrical wire in a classroom would receive a higher priority than a damaged bench in a parking area.
+
+The dashboard also explains how the score was calculated.
+
+## Duplicate detection
+
+When a new report is submitted, the system compares its text, location and category with existing reports.
+
+A report can be merged if the similarity score reaches 0.62, the existing issue is active and the report falls within the 72-hour window.
+
+Different problems in the same room are kept separate. Anonymous safety reports are also excluded from duplicate matching.
+
+## Resolution deadlines
+
+| Severity | Resolution time |
 |---|---|
-| **Report intake** | Text, photo or voice. Language-aware sanitising and validation. |
-| **Multimodal triage** | Gemini extracts category, building/room, severity, safety flag and a clean title as strict JSON. Rule fallback covers all fields. |
-| **Duplicate merging** | Character n-gram similarity + location + 72-hour window clusters reports into one incident with an affected count. |
-| **Explainable priority** | Five-factor score with a per-ticket breakdown of points and reasons. |
-| **Routing and SLA** | Category-to-department routing, severity-based SLA countdown, automatic one-shot escalation with an AI-drafted message. |
-| **Operations dashboard** | Live board, building/floor heatmap, trends, resolution performance, department reliability. |
-| **Predictive maintenance** | Repeat-failure windows, weekday spikes and rising-volume alerts, each able to create a preventive ticket. |
-| **Weekly report** | Executive brief built from live data: recurring issues, worst block, average fix time, recommended actions. |
-| **Anonymous safety queue** | Safety reports skip the public board, are de-identified at intake and require a second passcode to view. |
-| **Closing the loop** | Reporter confirms or disputes a fix. A dispute reopens the ticket, restarts the SLA and reduces department reliability. |
-| **Grounded assistant** | Natural-language questions answered from live SQLite data: open issues, building hotspots, ticket status, SLA breaches. |
-| **Campus / Industry modes** | Separate categories, buildings, departments and criticality profiles on the same schema. |
+| Critical (5) | 2 hours |
+| High (4) | 4 hours |
+| Medium (3) | 8 hours |
+| Low (2) | 24 hours |
+| Minor (1) | 48 hours |
+| Anonymous safety report | 1 hour |
 
-## How it works
+When a deadline is missed, the system records an escalation message. The same ticket is not repeatedly escalated.
 
-```mermaid
-flowchart TD
-    A[Report: text / photo / voice] --> B{Triage}
-    B -->|Gemini available| C[Gemini JSON triage]
-    B -->|API missing or fails| D[Rule-based fallback]
-    C --> E[Duplicate check: text + location + 72h]
-    D --> E
-    E -->|Match| F[Merge into incident<br/>affected count +1]
-    E -->|No match| G[Explainable priority score]
-    F --> G
-    G --> H[Route department + SLA clock]
-    H --> I[Live board / heatmap / reliability]
-    H --> J[SLA breach → auto-escalate]
-    I --> K[Predictive maintenance]
-    I --> L[Weekly report]
-    H --> M[Reporter confirms fix?]
-    M -->|Yes| N[Resolved]
-    M -->|No| O[Reopen + SLA restart + reliability down]
-    G --> P[Grounded assistant]
-```
+## Predictive maintenance
 
-### Priority formula
+The system looks at previous reports to identify patterns.
 
-```
-score = 40 × severity_norm            # severity 1..5
-      + 20 × safety_flag              # safety / sensitive report
-      + 15 × log(affected + 1)        # reports linked to the incident
-      + 15 × min(1, age_hours / 72)   # time unresolved, capped at 72h
-      + 10 × location_criticality     # exam hall / lab / utility high; parking low
-```
+- **Recurring issues** – If the same equipment or location has three or more reports within 60 days, the system estimates when the issue may happen again.
+- **Weekly patterns** – If at least 45% of a group of reports occur on one weekday, the system flags the pattern. At least five reports are needed.
+- **Increasing complaints** – The system compares the last seven days with the previous seven days to identify categories with rising report counts.
 
-Every ticket exposes a factor table (`Factor | Points | Max | Explanation`) so an
-administrator can audit the score.
+For example, if a projector in Lab 2 repeatedly stops working, the system can suggest preventive maintenance.
 
-### Duplicate logic
+## Software requirements
 
-```
-combined = 0.55 × char-trigram cosine(text)
-         + 0.30 × location similarity
-         + 0.15 × same category
-merge when combined ≥ 0.62, the existing ticket is active, and the report is inside
-the 72-hour window
-```
-
-A very weak text match cannot be rescued by location alone. Anonymous safety reports are
-excluded from duplicate matching by design. Different issue families in the same room
-(for example a projector fault and an electrical fault) are not merged.
-
-### SLA windows
-
-| Severity | SLA |
-|---|---|
-| 5 | 2 hours |
-| 4 | 4 hours |
-| 3 | 8 hours |
-| 2 | 24 hours |
-| 1 | 48 hours |
-| Safety / anonymous | 1 hour |
-
-A scan on every dashboard load escalates breached tickets exactly once and stores the
-escalation message. Priority and age are recomputed live.
-
-### Predictive engine
-
-- **Repeat failure:** groups by category + building + room over the last 60 days. Three or
-  more reports predict the next failure window from the average interval.
-- **Weekday spike:** at least 45% of a group's reports on one weekday (minimum 5 reports)
-  raises a preventive alert.
-- **Rising volume:** the last 7 days compared with the previous 7 days, flagging
-  accelerating categories.
-
-Each alert shows its count, interval and confidence.
-
-## Requirements
-
-- Windows 10/11 (the launchers are written for Windows; the Python app is portable)
+- Windows 10 or 11
 - Python 3.10 or newer
-- No database server required — SQLite is embedded
-- Optional: a Gemini API key for vision, voice, AI-written narratives and free-form chat
+- SQLite, which is included with Python
+- A Gemini API key if AI features are needed
 
 ## Installation
 
-Run the setup script from the project folder:
+### Step 1 — Open the project folder
+
+Download or open the CampusFix AI project folder.
+
+### Step 2 — Run the setup file
 
 ```bat
 setup.bat
 ```
 
-The script:
+The setup file creates a Python environment, installs the required packages, generates passcodes and prepares the database.
 
-1. Creates a project-local virtual environment in `.venv`.
-2. Installs `requirements.txt`.
-3. Creates `.env` from `.env.example` and generates strong admin and safety passcodes.
-4. Initialises `data/campusfix.db` and loads the sample dataset on first run.
+Save the generated admin and safety passcodes securely. They are displayed during setup.
 
-The generated passcodes are printed once during setup. They are not shown inside the
-application. Keep them in a password manager.
+### Step 3 — Configure Gemini if needed
 
-To rotate credentials later:
+Open the `.env` file and add your Gemini API key.
 
-```bat
-.venv\Scripts\python.exe scripts\init_env.py --force
+```env
+GEMINI_API_KEY=your_api_key
+GEMINI_MODEL=gemini-2.5-flash
 ```
 
-### Manual installation
+You can leave the API key empty if you want to use the rule-based system.
 
-```bat
-py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe scripts\init_env.py
-.venv\Scripts\python.exe -c "from campusfix import seed; seed.ensure_seeded()"
-```
-
-## Configuration
-
-Configuration is read from `.env` at startup. `.env` is ignored by version control.
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `GEMINI_API_KEY` | empty | Enables Gemini vision, voice and text triage, AI report narratives and free-form chat |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model name |
-| `ADMIN_PASSCODE` | empty | Admin dashboard credential; the dashboard stays locked when empty |
-| `SAFETY_PASSCODE` | empty | Restricted anonymous-safety credential; the queue stays locked when empty |
-| `CAMPUSFIX_DB` | `data/campusfix.db` | SQLite database path |
-| `AUTO_SEED` | `1` | Load the sample dataset when the database is empty |
-| `REPORT_COOLDOWN_SECONDS` | `15` | Per-session anti-spam window |
-| `DEDUPE_WINDOW_HOURS` | `72` | Duplicate matching window |
-| `DEDUPE_THRESHOLD` | `0.62` | Duplicate similarity threshold |
-
-There are no built-in credentials. If a passcode is unset, the matching view reports a
-configuration error instead of allowing access.
-
-## Running the service
+### Step 4 — Start the application
 
 ```bat
 start.bat
 ```
 
-This starts Streamlit on port 8501 and opens `http://localhost:8501`. Stop the service with
-`Ctrl+C` in the terminal window, or close the window.
+The application should open in your browser at:
 
-To choose another port:
+[http://localhost:8501](http://localhost:8501)
+
+To stop it, press `Ctrl+C` in the terminal.
+
+### Step 5 — Use another port if needed
 
 ```bat
 .venv\Scripts\python.exe -m streamlit run app.py --server.port 8502
 ```
 
-## Operating the platform
+## Manual installation
 
-| Task | Where |
-|---|---|
-| Submit a report | **Report an issue** |
-| Check a report status and confirm/reopen a fix | **My reports** |
-| Review the live board, heatmap, predictions and weekly report | **Admin dashboard** (admin passcode) |
-| View anonymous safety reports | **Admin dashboard → Restricted safety** (safety passcode) |
-| Ask questions about live data | **Ask the assistant** |
-| Rebuild the sample dataset, re-run SLA scan, refresh priorities | **Admin dashboard → Settings** |
-| Review architecture, security and assumptions | **About** |
+If the setup file does not work, open the terminal in the project folder and run these commands one at a time.
 
-Operational routines:
+```bat
+py -3 -m venv .venv
+```
 
-- Open the dashboard at the start of each shift; the SLA scan runs automatically.
-- Review predictive alerts weekly and raise preventive tickets for confirmed patterns.
-- Generate the weekly report for management review.
-- Back up `data/campusfix.db` before schema changes or bulk resets. SQLite WAL mode means
-  `campusfix.db-wal` and `campusfix.db-shm` may also hold recent writes; stop the service
-  before copying the files.
+```bat
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-## Sample dataset
+```bat
+.venv\Scripts\python.exe scripts\init_env.py
+```
 
-A fresh installation contains a synthetic dataset shaped around realistic operating
-patterns:
+```bat
+.venv\Scripts\python.exe -c "from campusfix import seed; seed.ensure_seeded()"
+```
 
-- **Lab 2 projector** failed four times in 30 days → recurring-failure prediction.
-- **Hostel B water** reports cluster on Mondays → weekday-spike prediction.
-- **Library Wi-Fi** incident with 14 affected reports → duplicate clustering.
-- **Examination Hall live wire** → critical, safety-flagged, escalated.
-- **Anonymous safety queue** with names, phone numbers, email addresses and roll numbers
-  redacted at intake.
-- 45 days of resolved history → heatmap, trends and reliability scores.
-- Industry mode: conveyor jams, a forklift near-miss, a Utility Room gas leak and a missing
-  CNC guard.
+## Using the application
 
-Rebuild it at any time:
+### Report an issue
+
+1. Open the Report an issue page.
+2. Enter a description or provide a photo or voice report.
+3. Submit the report.
+4. The system checks the issue and assigns its priority.
+
+### Check report status
+
+1. Open My reports.
+2. Find your submitted report.
+3. Check its current status.
+4. Confirm the fix if the issue has been resolved.
+5. Reopen it if the problem still exists.
+
+### Access the admin dashboard
+
+1. Open Admin dashboard.
+2. Enter the admin passcode.
+3. View pending issues and department assignments.
+4. Check the heatmap, SLA status and maintenance predictions.
+5. Review weekly reports.
+
+### View anonymous safety reports
+
+1. Log in to the admin dashboard.
+2. Open Restricted safety.
+3. Enter the separate safety passcode.
+4. Review the reports.
+
+### Ask the assistant
+
+Open Ask the assistant and enter questions such as:
+
+- Which building has the most pending issues?
+- Which tickets have missed their deadlines?
+- What problems are repeatedly reported in the hostel?
+- How many maintenance issues are currently open?
+
+## Sample data
+
+The project includes sample records for demonstration.
+
+These include:
+
+- A projector in Lab 2 that failed four times in 30 days.
+- Water complaints in Hostel B that occur frequently on Mondays.
+- A Wi-Fi issue in the library with 14 reports.
+- An electrical safety issue in the examination hall.
+- Anonymous safety reports with personal details removed.
+- 45 days of resolved maintenance tickets.
+- Industrial issues such as conveyor jams and equipment faults.
+
+To reset the sample dataset:
 
 ```bat
 .venv\Scripts\python.exe scripts\seed_sample.py --reset
 ```
 
-The dataset is relative to the moment it is generated, so trends and SLA states stay
-meaningful.
+This resets the sample data, so save any records you need beforehand.
+
+## Technologies used
+
+| Technology | Purpose |
+|---|---|
+| Python | Backend logic |
+| Streamlit | User interface and dashboard |
+| SQLite | Database |
+| Gemini API | Optional AI features |
+| HTML and CSS | Interface styling where applicable |
+| Batch files | Windows setup and startup |
 
 ## Project structure
 
-```
+```text
 campusfix-ai/
-├── app.py                    # Streamlit UI: intake, board, admin, chat, closing loop
+│
+├── app.py
 ├── campusfix/
-│   ├── analytics.py          # stats, SLA scan, heatmap, predictions, weekly brief
-│   ├── assistant.py          # grounded Q&A over live data
-│   ├── config.py             # environment, weights and SLA constants
-│   ├── db.py                 # SQLite schema and CRUD
-│   ├── dedupe.py             # text + location + time clustering
-│   ├── gemini.py             # small REST client (text, JSON, image, audio)
-│   ├── priority.py           # explainable score
-│   ├── routing.py            # departments, SLA, escalation and closure copy
-│   ├── seed.py               # deterministic sample dataset
-│   ├── triage.py             # Gemini triage + multilingual rule fallback
-│   ├── utils.py              # time, sanitising, language detection, redaction
-│   └── verticals.py          # campus / industry categories and criticality
+│   ├── analytics.py
+│   ├── assistant.py
+│   ├── config.py
+│   ├── db.py
+│   ├── dedupe.py
+│   ├── gemini.py
+│   ├── priority.py
+│   ├── routing.py
+│   ├── seed.py
+│   ├── triage.py
+│   ├── utils.py
+│   └── verticals.py
+│
 ├── scripts/
-│   ├── init_env.py           # generate .env with strong credentials
-│   └── seed_sample.py        # rebuild the sample dataset
-├── tests/                    # priority, dedupe, triage, DB/SLA, seed
-├── data/                     # SQLite database (created at setup)
-├── .streamlit/config.toml
+│   ├── init_env.py
+│   └── seed_sample.py
+│
+├── tests/
+├── data/
+├── .streamlit/
 ├── .env.example
 ├── requirements.txt
 ├── pyproject.toml
@@ -274,62 +262,51 @@ campusfix-ai/
 └── start.bat
 ```
 
-## Tests
+## Security
+
+The application uses separate passcodes for the admin dashboard and anonymous safety reports.
+
+API keys and passcodes are stored in the `.env` file. This file is excluded from version control.
+
+Anonymous reports are processed to remove common personal details, including names, phone numbers, email addresses and identification numbers.
+
+The application also validates input and uses parameterized SQL queries to protect database operations.
+
+Automatic removal of personal information has limitations. A real deployment should include a privacy review process.
+
+## Testing
+
+Run the following command from the project folder.
 
 ```bat
 .venv\Scripts\pytest -q
 ```
 
-The suite covers priority ordering and explanations, duplicate match/non-match and time
-windows, English/Hindi/Marathi triage, sensitive routing, identifier redaction, input
-sanitising, SLA windows, anonymous routing, merge increments, one-shot escalation and sample
-dataset integrity.
+The tests cover priority scoring, duplicate detection, language processing, anonymous reporting, database operations and SLA escalation.
 
-## Security model
+## Common problems
 
-- Passcodes live only in `.env` and are compared in constant time with `hmac.compare_digest`.
-- API keys live only in environment variables. `.env` is excluded from version control.
-- Anonymous reports store no name, contact or reporter token and are excluded from the public
-  board, heatmap and predictions.
-- De-identification covers emails, phone numbers, handles, names after *"my name is"*,
-  roll/employee IDs and links before storage.
-- Inputs are normalised (NFKC), stripped of control characters and length-capped.
-- All SQL writes are parameterised.
-- SQLite runs with foreign keys and WAL enabled.
-
-## Troubleshooting
-
-| Symptom | Resolution |
+| Problem | Solution |
 |---|---|
-| `Admin access is not configured` | Add `ADMIN_PASSCODE` to `.env` and restart the service. |
-| `Virtual environment not found` when running `start.bat` | Run `setup.bat` first. |
-| Port 8501 already in use | Stop the other process, or start with `--server.port 8502`. |
-| Reports are triaged by rules instead of AI | Set `GEMINI_API_KEY` in `.env` and restart. Check the report's AI source label. |
-| Dashboard data looks stale | Open **Admin dashboard → Settings** and run *Re-run SLA scan* and *Refresh all priority scores*. |
-| Passcodes lost | Run `scripts\init_env.py --force`, then restart the service. |
+| Admin dashboard is locked | Check `ADMIN_PASSCODE` in `.env` and restart. |
+| Virtual environment is missing | Run `setup.bat`. |
+| Port 8501 is busy | Use port 8502. |
+| Gemini is not working | Check the API key and restart the application. |
+| Dashboard information is outdated | Open Admin dashboard → Settings and refresh the priorities and SLA scan. |
+| Passcode is lost | Generate new passcodes using the command below. |
 
-## Deployment notes
+```bat
+.venv\Scripts\python.exe scripts\init_env.py --force
+```
 
-The application is designed for a single-node deployment with local SQLite. For a shared or
-public deployment:
+## Future improvements
 
-1. Move the database to a managed Postgres instance and point `CAMPUSFIX_DB` at it via a
-   small adapter (the schema and queries are standard SQL).
-2. Inject `ADMIN_PASSCODE`, `SAFETY_PASSCODE`, `GEMINI_API_KEY` and database credentials
-   through the hosting platform's secret store, never through committed files.
-3. Put the service behind HTTPS and an identity-aware proxy.
-4. Schedule the SLA scan and weekly report as background jobs instead of relying on
-   dashboard loads.
-5. Back up the database and retain event history according to your data-retention policy.
+For a larger deployment, the project could use PostgreSQL to support more users and concurrent requests. It could also include individual user accounts, background tasks for SLA monitoring and HTTPS for secure access.
 
-## Limitations
+The current version is designed for local use with SQLite. The database layer would need to be adapted for PostgreSQL.
 
-- The sample dataset is synthetic.
-- Gemini is optional by design; the rule engine is the guaranteed triage path.
-- SLA hours are operational defaults and are configurable in `campusfix/config.py`.
-- Duplicate detection uses lexical similarity; embeddings can replace it without changing
-  the ticket contract.
-- Anonymous redaction is best-effort regex, not a legal anonymity guarantee. Production
-  deployments should add human review and a formal privacy workflow.
-"# CampusFixAI" 
-"# CampusFixAi" 
+## Project objective
+
+The main objective of CampusFix AI is to make maintenance management easier for students, staff and facility teams.
+
+It helps teams track complaints, identify urgent problems, assign work and follow up on repairs. The dashboard also helps administrators understand which buildings have frequent problems and where preventive maintenance may be needed.

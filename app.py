@@ -73,7 +73,6 @@ NAV_OPTIONS = [
     "🎟️ My reports",
     "📊 Admin dashboard",
     "💬 Ask the assistant",
-    "ℹ️ About",
 ]
 PLOTLY_CONFIG = {"displayModeBar": False, "responsive": True}
 COLORS = ["#14b8a6", "#38bdf8", "#f59e0b", "#f43f5e", "#a78bfa", "#84cc16"]
@@ -133,6 +132,9 @@ def init_state() -> None:
     }
     for key, value in defaults.items():
         st.session_state.setdefault(key, value)
+
+    if st.session_state.nav not in NAV_OPTIONS:
+        st.session_state.nav = NAV_OPTIONS[0]
 
 
 def goto_report() -> None:
@@ -333,10 +335,6 @@ def render_sidebar() -> str:
         c1.metric("Over SLA", stats["sla_breaches"])
         c2.metric("Avg fix", stats["avg_fix_text"].replace(" ", ""))
         st.caption(f"**{v['name']}** · {stats['affected']} affected reports linked")
-        if gemini_enabled():
-            st.caption("🟢 Gemini multimodal triage active")
-        else:
-            st.caption("🟡 Rule-based triage active · add `GEMINI_API_KEY` for vision/voice")
         st.divider()
         st.caption("Report in 10 seconds. AI triages, de-duplicates, prioritises and routes.")
     return st.session_state.vertical
@@ -1486,128 +1484,6 @@ def page_assistant(vertical: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# About
-# ---------------------------------------------------------------------------
-
-
-def page_about(vertical: str) -> None:
-    st.title("ℹ️ Platform overview")
-    st.markdown(
-        """
-        <div class="cfx-hero">
-          <div class="cfx-kicker">Campus &amp; Facility Operations · Operations Intelligence</div>
-          <h1>One self-routing operations brain.</h1>
-          <p>People report a problem in 10 seconds — photo, voice or text. CampusFix AI triages it,
-          merges duplicates, explains its priority, routes it with an SLA, predicts what breaks next
-          and closes the loop with the reporter. The same engine serves a campus or a factory floor.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    c1, c2, c3 = st.columns(3)
-    c1.markdown(
-        "### 🧠 Intelligence\n"
-        "- Multimodal Gemini triage\n- Deterministic rule fallback\n- Duplicate clustering\n"
-        "- Explainable priority formula\n- Predictive maintenance\n- Grounded Q&A"
-    )
-    c2.markdown(
-        "### ⚙️ Operations\n"
-        "- Auto-routing by category\n- SLA countdown + auto-escalation\n- AI escalation drafts\n"
-        "- Live ticket board\n- Heatmap by building/floor\n- Department reliability"
-    )
-    c3.markdown(
-        "### 🛡️ Governance\n"
-        "- Anonymous safety queue\n- Identifier redaction\n- Two-pass restricted access\n"
-        "- Input sanitising\n- Constant-time passcodes\n- Environment-only API keys"
-    )
-    st.divider()
-    left, right = st.columns([1.1, 1])
-    with left:
-        st.subheader("Workflow")
-        st.code(
-            "Report (text / photo / voice)\n"
-            "        ↓\n"
-            "Gemini triage  ──fail──►  Rule-based triage\n"
-            "        ↓\n"
-            "Duplicate cluster? ──yes──► merge + affected count\n"
-            "        ↓ no\n"
-            "Priority score (severity, safety, affected, age, location)\n"
-            "        ↓\n"
-            "Department routing + SLA clock\n"
-            "        ↓\n"
-            "Dashboard / heatmap / predictions / weekly brief\n"
-            "        ↓\n"
-            "Reporter confirms fix ──no──► reopen + reliability drop",
-            language="text",
-        )
-        st.subheader("Priority formula")
-        st.code(
-            "score = 40 × severity_norm\n"
-            "      + 20 × safety_flag\n"
-            "      + 15 × log_scale(people_affected)\n"
-            "      + 15 × min(1, age_hours / 72)\n"
-            "      + 10 × location_criticality",
-            language="text",
-        )
-        st.caption(
-            "Every ticket shows the factor-by-factor breakdown, so administrators can audit the score."
-        )
-        st.subheader("Technology")
-        st.markdown(
-            "- **Application:** Streamlit + custom CSS\n"
-            "- **AI:** Gemini REST API (vision, voice, text, JSON mode)\n"
-            "- **Fallback:** deterministic multilingual keyword + rules engine\n"
-            "- **Database:** SQLite (WAL) — portable to Postgres/Supabase\n"
-            "- **Charts:** Plotly\n"
-            "- **Tests:** pytest\n"
-            "- **Deployment:** local Windows service or Streamlit Community Cloud"
-        )
-    with right:
-        st.subheader("Typical operating loop")
-        st.markdown(
-            "1. **Report** an issue with a photo, voice note or text.\n"
-            "2. **Duplicate radar** links it to an existing incident when appropriate.\n"
-            "3. **Live board** shows the priority explanation and SLA owner.\n"
-            "4. **Heatmap & charts** expose where the backlog is concentrated.\n"
-            "5. **Predictions** convert repeat failures into preventive work.\n"
-            "6. **Weekly report** produces an executive brief from live data.\n"
-            "7. **Restricted safety** handles anonymous reports separately.\n"
-            "8. **My reports** closes the loop and records whether the fix held."
-        )
-        st.subheader("Access & security")
-        st.markdown(
-            "- Admin and safety passcodes are configured in `.env`, compared in constant time and "
-            "never rendered in the UI.\n"
-            "- API keys stay in environment variables; `.env` is excluded from version control.\n"
-            "- Anonymous reports store no name, contact or reporter token and are excluded from the "
-            "public board, heatmap and predictions.\n"
-            "- All SQL writes are parameterised; user input is normalised and length-capped."
-        )
-        st.subheader("Data & assumptions")
-        st.markdown(
-            "- The included sample dataset is synthetic and relative to the install date.\n"
-            "- The AI is optional; the fallback keeps the service operational without an API key.\n"
-            "- Anonymous redaction is best-effort regex, not a legal anonymity guarantee.\n"
-            "- Dedupe uses text + location + 72h window; embeddings can be swapped in later.\n"
-            "- SLA hours: severity 5 → 2h, 4 → 4h, 3 → 8h, 2 → 24h, 1 → 48h; safety → 1h.\n"
-            "- SQLite is stored in `data/campusfix.db`; back it up before major changes."
-        )
-        st.subheader("Run & maintain")
-        st.code(
-            "setup.bat        # first-time install (venv + deps + .env)\n"
-            "start.bat        # start the service and open the browser\n"
-            ".venv\\Scripts\\pytest -q\n"
-            "python scripts\\seed_sample.py --reset",
-            language="bash",
-        )
-        if not gemini_enabled():
-            st.info(
-                "This installation is running the rule-based triage engine. Add `GEMINI_API_KEY` "
-                "to `.env` and restart to enable vision, voice and AI-written narratives."
-            )
-
-
-# ---------------------------------------------------------------------------
 # Router
 # ---------------------------------------------------------------------------
 
@@ -1626,8 +1502,6 @@ def main() -> None:
         page_admin(vertical)
     elif nav == NAV_OPTIONS[3]:
         page_assistant(vertical)
-    else:
-        page_about(vertical)
 
 
 if __name__ == "__main__":
