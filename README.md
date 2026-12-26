@@ -116,7 +116,37 @@ GEMINI_MODEL=gemini-2.5-flash
 
 You can leave the API key empty if you want to use the rule-based system.
 
+<<<<<<< HEAD
 ### Step 4 — Start the application
+=======
+```bat
+py -3 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe scripts\init_env.py
+.venv\Scripts\python.exe -c "from campusfix import seed; seed.ensure_seeded()"
+```
+
+## Configuration
+
+Configuration is read from `.env` at startup. `.env` is ignored by version control.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` | empty | Enables Gemini vision, voice and text triage, AI report narratives and free-form chat |
+| `GEMINI_MODEL` | `gemini-3.5-flash` | Gemini model name |
+| `ADMIN_PASSCODE` | empty | Admin dashboard credential; the dashboard stays locked when empty |
+| `SAFETY_PASSCODE` | empty | Restricted anonymous-safety credential; the queue stays locked when empty |
+| `CAMPUSFIX_DB` | `data/campusfix.db` | SQLite database path |
+| `AUTO_SEED` | `1` | Load the sample dataset when the database is empty |
+| `REPORT_COOLDOWN_SECONDS` | `15` | Per-session anti-spam window |
+| `DEDUPE_WINDOW_HOURS` | `72` | Duplicate matching window |
+| `DEDUPE_THRESHOLD` | `0.62` | Duplicate similarity threshold |
+
+There are no built-in credentials. If a passcode is unset, the matching view reports a
+configuration error instead of allowing access.
+
+## Running the service
+>>>>>>> 41023c16992d43173779a04955d9e6576a690b82
 
 ```bat
 start.bat
@@ -299,7 +329,34 @@ The tests cover priority scoring, duplicate detection, language processing, anon
 .venv\Scripts\python.exe scripts\init_env.py --force
 ```
 
+<<<<<<< HEAD
 ## Future improvements
+=======
+### Streamlit Community Cloud (included)
+
+The repository deploys to Streamlit Community Cloud as-is. On the platform the app
+reads its settings from `st.secrets`, which `campusfix/config.py` copies into the
+environment, so the same configuration keys work locally and in the cloud.
+
+1. Push the repository to GitHub and sign in at <https://share.streamlit.io> with GitHub.
+2. **Create app** → repository `Kirti-Chormale07/CampusFixAi`, branch `main`,
+   main file path `app.py`.
+3. **Advanced settings** → Python **3.12** or **3.13** → paste the contents of
+   `.streamlit/secrets.toml.example` into **Secrets**, filling in
+   `ADMIN_PASSCODE` and `SAFETY_PASSCODE` (and optionally `GEMINI_API_KEY`).
+4. Deploy. The first boot seeds `data/campusfix.db` with the sample dataset.
+
+Note that the Community Cloud filesystem is ephemeral: reports and resolutions written
+at runtime are lost when the app sleeps, reboots or is redeployed (the sample dataset is
+re-seeded from `AUTO_SEED`). That is fine for a demo. For durable data, point
+`CAMPUSFIX_DB` at Postgres (item 1 below) or run the Docker deployment on a host with a
+persistent volume.
+
+### Hardened production deployment
+
+The application is designed for a single-node deployment with local SQLite. For a shared or
+public deployment:
+>>>>>>> 41023c16992d43173779a04955d9e6576a690b82
 
 For a larger deployment, the project could use PostgreSQL to support more users and concurrent requests. It could also include individual user accounts, background tasks for SLA monitoring and HTTPS for secure access.
 

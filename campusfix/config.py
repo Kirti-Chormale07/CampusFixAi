@@ -10,11 +10,40 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
+
+def _bridge_cloud_secrets() -> None:
+    """Expose Streamlit Cloud secrets as environment variables.
+
+    Locally, configuration comes from `.env`. A hosted Streamlit Community
+    Cloud app has no `.env`; its configuration lives in `st.secrets` (pasted
+    into *Advanced settings*). Copying those values into ``os.environ`` keeps
+    one configuration path for both environments. Real environment variables
+    always win, so a local `.env` or a shell export is never overwritten.
+    """
+    try:
+        import streamlit as st
+
+        secrets = dict(st.secrets)
+    except Exception:
+        # No Streamlit runtime, or no secrets file configured: nothing to do.
+        return
+    for key, value in secrets.items():
+        if not isinstance(value, (str, int, float, bool)):
+            continue
+        # An empty variable (e.g. `GEMINI_API_KEY=` in a local `.env`) is
+        # treated as unset so a real secret can fill it in.
+        if os.environ.get(key):
+            continue
+        os.environ[key] = str(value)
+
+
+_bridge_cloud_secrets()
+
 DATA_DIR = ROOT / "data"
 DB_PATH = Path(os.getenv("CAMPUSFIX_DB", str(DATA_DIR / "campusfix.db")))
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash").strip()
 
 # No built-in credentials: both must be supplied through the environment.
 # `scripts/init_env.py` generates strong values during setup.
